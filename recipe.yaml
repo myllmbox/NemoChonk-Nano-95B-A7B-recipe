@@ -1,0 +1,51 @@
+# The one and only config. run.sh reads THIS — there is nothing else to configure.
+# Flag mapping: `name: value` -> --name value | `name: true` -> --name | `name: false` -> omitted.
+
+server:
+  image: myllmbox/nemochonk-nano-95b-a7b-vllm:v1
+  cpuset: "5-9,15-19"                           # the 10 Cortex-X925 3.9GHz cores (0-4,10-14 are 2.8GHz A725)
+  model: mistralai/NemoChonk-Nano-95B-A7B-Preview
+  port: 8000
+  models_dir: ./models
+  cache_dir: ./cache                            # compile caches; deletable, the next boot rebuilds them
+
+env:
+  MBX_DEPTH_MODE: dynamic                       # draft-depth policy | off = always 7
+  MBX_DEPTH_MIN: "1"
+  MBX_DEPTH_WINDOW: "48"
+  MBX_DEPTH_PROMOTE: "70,60"
+  MBX_DEPTH_DEMOTE: "25,15"
+  MBX_DEPTH_SYNCFREE: "1"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  PYTHONUNBUFFERED: "1"                         # load progress actually shows in ./view.sh
+  VLLM_CACHE_ROOT: /cache/vllm-cache
+  FLASHINFER_WORKSPACE_BASE: /cache/flashinfer-workspace
+  TRITON_CACHE_DIR: /cache/triton
+  TORCH_CUDA_ARCH_LIST: "12.1a"
+  FLASHINFER_CUDA_ARCH_LIST: "12.1a"
+  MAX_JOBS: "2"
+  PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+  MALLOC_MMAP_THRESHOLD_: "65536"               # glibc returns big freed blocks to the OS at once
+  MALLOC_TRIM_THRESHOLD_: "131072"
+
+vllm:
+  served-model-name: mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tokenizer-mode: mistral                       # tekken.json tokenizer (mistral-common 2.x)
+  config-format: mistral                        # reads params.json (no config.json in the checkpoint)
+  load-format: mistral                          # consolidated-*.safetensors
+  speculative-config: '{"method":"mtp","num_speculative_tokens":7,"draft_lm_head_quantization":"nvfp4","draft_sample_method":"probabilistic","rejection_sample_method":"block"}'
+                                                # built-in MTP: up to 7 draft tokens per step, dynamic depth picks the count;
+                                                # probabilistic drafting + block verification for higher acceptance
+  reasoning-parser: mistral                     # reasoning_effort low | high | max (default: high)
+  tool-call-parser: mistral
+  enable-auto-tool-choice: true
+  max-model-len: 1048576                        # native 1M window (lower it to free KV for more seats)
+  gpu-memory-utilization: 0.80                  # weights ~58 GiB count inside it on a Spark
+  max-num-seqs: 16
+  max-num-batched-tokens: 16384
+  async-scheduling: true
+  enable-prefix-caching: true
+  enable-prompt-tokens-details: true
+  disable-flashinfer-autotune: true             # faster boot; remove it for the best prefill
+  linear-backend: b12x
