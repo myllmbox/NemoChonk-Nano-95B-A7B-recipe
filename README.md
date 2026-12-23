@@ -60,4 +60,5 @@ The first long prompt after a cold boot compiles kernels once (≈5 s extra); th
 ## Credits
 
 [Mistral AI](https://huggingface.co/mistralai) (the model and vLLM fork) · [vLLM](https://github.com/vllm-project/vllm) ·
-[FlashInfer](https://github.com/flashinfer-ai/flashinfer) · [Humming](https://github.com/flashinfer-ai/humming)
+[FlashInfer](https://github.com/flashinfer-ai/flashinfer) · [Humming](https://github.com/flashinfer-ai/humming) ·
+[Aldo (@azampatti)](https://github.com/azampatti) — issue #1 profiling findings and optimization ideas
