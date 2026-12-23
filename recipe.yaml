@@ -2,7 +2,7 @@
 # Flag mapping: `name: value` -> --name value | `name: true` -> --name | `name: false` -> omitted.
 
 server:
-  image: myllmbox/nemochonk-nano-95b-a7b-vllm:v1
+  image: myllmbox/nemochonk-nano-95b-a7b-vllm:v2
   cpuset: "5-9,15-19"                           # the 10 Cortex-X925 3.9GHz cores (0-4,10-14 are 2.8GHz A725)
   model: mistralai/NemoChonk-Nano-95B-A7B-Preview
   port: 8000
@@ -10,7 +10,9 @@ server:
   cache_dir: ./cache                            # compile caches; deletable, the next boot rebuilds them
 
 env:
-  MBX_DEPTH_MODE: dynamic                       # draft-depth policy | off = always 7
+  MBX_ALDO_QUANT: "1"                           # Aldo quantizations: online MXFP8 on 32 GDP layers + W8A16 FP8 target lm_head (0 = off)
+  MBX_ALDO_OPT: "1"                             # Aldo optimizations (no quantization): mtp shortcut fix, 1.5x draft logits, loader QoL, SparseMQA in-place metadata
+  MBX_DEPTH_MODE: "off"                         # Aldo: fixed depth 2 beat dynamic 1..7 (set dynamic to re-enable MBX depth)
   MBX_DEPTH_MIN: "1"
   MBX_DEPTH_WINDOW: "48"
   MBX_DEPTH_PROMOTE: "70,60"
@@ -20,6 +22,7 @@ env:
   TRANSFORMERS_OFFLINE: "1"
   PYTHONUNBUFFERED: "1"                         # load progress actually shows in ./view.sh
   VLLM_CACHE_ROOT: /cache/vllm-cache
+  FLASHINFER_DISABLE_VERSION_CHECK: "1"
   FLASHINFER_WORKSPACE_BASE: /cache/flashinfer-workspace
   TRITON_CACHE_DIR: /cache/triton
   TORCH_CUDA_ARCH_LIST: "12.1a"
@@ -34,7 +37,7 @@ vllm:
   tokenizer-mode: mistral                       # tekken.json tokenizer (mistral-common 2.x)
   config-format: mistral                        # reads params.json (no config.json in the checkpoint)
   load-format: mistral                          # consolidated-*.safetensors
-  speculative-config: '{"method":"mtp","num_speculative_tokens":7,"draft_lm_head_quantization":"nvfp4","draft_sample_method":"probabilistic","rejection_sample_method":"block"}'
+  speculative-config: '{"method":"mtp","num_speculative_tokens":2,"draft_lm_head_quantization":"nvfp4","draft_sample_method":"probabilistic","rejection_sample_method":"block"}'
                                                 # built-in MTP: up to 7 draft tokens per step, dynamic depth picks the count;
                                                 # probabilistic drafting + block verification for higher acceptance
   reasoning-parser: mistral                     # reasoning_effort low | high | max (default: high)
@@ -47,5 +50,6 @@ vllm:
   async-scheduling: true
   enable-prefix-caching: true
   enable-prompt-tokens-details: true
-  disable-flashinfer-autotune: true             # faster boot; remove it for the best prefill
-  linear-backend: b12x
+  enable-flashinfer-autotune: true              # v2: best speed wants the fork's autotune (explicit)
+  linear-backend: humming                       # Aldo: humming beats b12x by ~4-5% for MXFP8/NVFP4 linears
+  quantization-config: '{"targets": {"re:.*\\.self_attn\\.(wqkv_gate|w_decay_beta)$": "mxfp8", "re:.*lm_head$": {"weight": "fp8_per_channel_static", "activation": null}}}'   # Aldo: online MXFP8 on 32 BF16 GDP layers + W8A16 FP8 target lm_head
